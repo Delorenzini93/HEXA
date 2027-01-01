@@ -23,11 +23,6 @@ def draw_card(surface, card, x, y, size=80, color=(240, 240, 240)):
 
     center = (x + size // 2, y + size // 2)
 
-    font = pygame.font.SysFont("Arial", max(12, size // 6), bold=True)
-    label = font.render(card.name, True, color)
-
-    surface.blit(label, (x + 4, y + 3))
-
     for direction in card.directions:
 
         dx, dy = DIRECTION_OFFSETS[direction]
@@ -44,7 +39,6 @@ def draw_card(surface, card, x, y, size=80, color=(240, 240, 240)):
 
         pygame.draw.line(surface, color, start, end, 3)
 
-        # Arrowhead
         arrow_size = size * 0.09
 
         tip = pygame.Vector2(end)

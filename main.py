@@ -169,6 +169,10 @@ def handle_click(pos):
                     row, col, selected_card, player
                 )
 
+                captured = board.resolve_direct_captures(row, col)
+
+                print(f"{player.name} captured {len(captured)} card(s)")
+
                 selected_card = None
 
                 current_player_index = (
