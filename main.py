@@ -3,6 +3,8 @@ import pygame
 import sys
 
 from settings import *
+from cards import create_deck
+from card_renderer import draw_card
 
 pygame.init()
 
@@ -15,22 +17,26 @@ pygame.display.set_caption("HEXA")
 clock = pygame.time.Clock()
 
 
-def draw_board():
+def draw_gallery():
 
-    for row in range(BOARD_SIZE):
-        for col in range(BOARD_SIZE):
+    deck = create_deck()
 
-            x = BOARD_X + col * CELL_SIZE
-            y = BOARD_Y + row * CELL_SIZE
+    columns = 6
+    spacing = 15
 
-            rect = pygame.Rect(
-                x,
-                y,
-                CELL_SIZE,
-                CELL_SIZE
-            )
+    total_width = columns * 80 + (columns - 1) * spacing
+    start_x = (WINDOW_WIDTH - total_width) // 2
+    start_y = 240
 
-            pygame.draw.rect(screen, GRAY, rect, 1)
+    for index, card in enumerate(deck):
+
+        row = index // columns
+        col = index % columns
+
+        x = start_x + col * (80 + spacing)
+        y = start_y + row * (80 + spacing)
+
+        draw_card(screen, card, x, y)
 
 
 def main():
@@ -46,10 +52,22 @@ def main():
 
         screen.fill(BLACK)
 
-        draw_board()
+        title_font = pygame.font.SysFont(
+            "Arial", 36, bold=True
+        )
+
+        title = title_font.render(
+            "HEXA", True, WHITE
+        )
+
+        screen.blit(
+            title,
+            (WINDOW_WIDTH // 2 - title.get_width() // 2, 130)
+        )
+
+        draw_gallery()
 
         pygame.display.flip()
-
         clock.tick(FPS)
 
     pygame.quit()
