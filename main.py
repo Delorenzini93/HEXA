@@ -33,6 +33,7 @@ board = Board()
 combat_deck = CombatDeck()
 selected_card = None
 game_over = False
+event_log = []
 
 def draw_board():
 
@@ -153,6 +154,28 @@ def draw_combat_status():
     screen.blit(blue_text, (50, 75))
     screen.blit(red_text, (50, 100))
 
+def draw_event_log():
+
+    title_font = pygame.font.SysFont("Arial", 18, bold=True)
+    text_font = pygame.font.SysFont("Arial", 15)
+
+    title = title_font.render(
+        "LAST TURN", True, WHITE
+    )
+
+    screen.blit(title, (800, 150))
+
+    for index, message in enumerate(event_log):
+
+        text = text_font.render(
+            message, True, GRAY
+        )
+
+        screen.blit(
+            text,
+            (800, 180 + index * 25)
+        )
+
 def draw_game_over():
 
     blue_score = 0
@@ -215,6 +238,30 @@ def draw_game_over():
         info.get_rect(center=(WINDOW_WIDTH // 2, 460))
     )
 
+def restart_game():
+
+    global blue, red
+    global players, current_player_index
+    global board, combat_deck
+    global selected_card, game_over
+
+    blue = Player("Blue", BLUE)
+    red = Player("Red", RED)
+
+    players = [blue, red]
+
+    current_player_index = random.randint(0, 1)
+
+    board = Board()
+    combat_deck = CombatDeck()
+
+    selected_card = None
+    game_over = False
+
+    print(
+        f"New game! {players[current_player_index].name} starts!"
+    )
+
 def handle_click(pos):
 
     global selected_card, current_player_index, game_over
@@ -268,10 +315,28 @@ def handle_click(pos):
                     row, col, combat_deck
                 )
 
-                for event_type, position in events:
-                    print(event_type, position)
+                global event_log
 
-                print("Combat deck:", combat_deck.remaining())
+                event_log = []
+
+                for event_type, position in events:
+
+                    row, col = position
+                    message = f"{player.name}: "
+
+                    if event_type == "direct":
+                        message += f"Direct capture at ({row + 1}, {col + 1})"
+
+                    elif event_type == "combat_win":
+                        message += f"Won combat at ({row + 1}, {col + 1})"
+
+                    elif event_type == "combat_loss":
+                        message += f"Lost combat at ({row + 1}, {col + 1})"
+
+                    elif event_type == "secondary":
+                        message += f"Secondary capture at ({row + 1}, {col + 1})"
+
+                    event_log.append(message)
 
                 selected_card = None
 
@@ -302,6 +367,10 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
 
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_r and game_over:
+                    restart_game()
+
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 1:
                     handle_click(event.pos)
@@ -312,6 +381,7 @@ def main():
         draw_hand()
         draw_preview()
         draw_combat_status()
+        draw_event_log()
 
         if game_over:
             draw_game_over()
