@@ -70,14 +70,6 @@ def draw_hand():
 
     player = players[current_player_index]
 
-    title_font = pygame.font.SysFont("Arial", 22, bold=True)
-
-    title = title_font.render(
-        f"{player.name}'s turn", True, player.color
-    )
-
-    screen.blit(title, (50, 610))
-
     card_width = CARD_WIDTH
     spacing = HAND_SPACING
 
@@ -153,6 +145,73 @@ def draw_combat_status():
     screen.blit(title, (50, 40))
     screen.blit(blue_text, (50, 75))
     screen.blit(red_text, (50, 100))
+
+def draw_score():
+
+    blue_score = 0
+    red_score = 0
+
+    for row in board.grid:
+        for cell in row:
+
+            if cell is None:
+                continue
+
+            if cell["owner"] == blue:
+                blue_score += 1
+            else:
+                red_score += 1
+
+    title_font = pygame.font.SysFont("Arial", 20, bold=True)
+    score_font = pygame.font.SysFont("Arial", 18, bold=True)
+
+    title = title_font.render(
+        "TERRITORY", True, WHITE
+    )
+
+    blue_text = score_font.render(
+        f"BLUE: {blue_score}", True, BLUE
+    )
+
+    red_text = score_font.render(
+        f"RED: {red_score}", True, RED
+    )
+
+    screen.blit(title, (800, 350))
+    screen.blit(blue_text, (800, 385))
+    screen.blit(red_text, (800, 415))
+
+def draw_player_status():
+
+    title_font = pygame.font.SysFont("Arial", 20, bold=True)
+    text_font = pygame.font.SysFont("Arial", 18)
+
+    for index, player in enumerate(players):
+
+        y = 500 + index * 75
+
+        is_active = index == current_player_index
+
+        color = player.color if is_active else GRAY
+
+        title = title_font.render(
+            player.name.upper(), True, color
+        )
+
+        cards = text_font.render(
+            f"Cards remaining: {len(player.hand)}",
+            True, WHITE
+        )
+
+        status = "YOUR TURN" if is_active else "WAITING"
+
+        turn = text_font.render(
+            status, True, color
+        )
+
+        screen.blit(title, (50, y))
+        screen.blit(cards, (50, y + 25))
+        screen.blit(turn, (50, y + 47))
 
 def draw_event_log():
 
@@ -382,6 +441,8 @@ def main():
         draw_preview()
         draw_combat_status()
         draw_event_log()
+        draw_score()
+        draw_player_status()
 
         if game_over:
             draw_game_over()
