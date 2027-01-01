@@ -1,6 +1,7 @@
 
 import pygame
 import sys
+import random
 
 from combat import CombatDeck
 from settings import *
@@ -22,11 +23,16 @@ blue = Player("Blue", BLUE)
 red = Player("Red", RED)
 
 players = [blue, red]
-current_player_index = 0
+current_player_index = random.randint(0, 1)
+
+print(
+    f"Coin toss: {players[current_player_index].name} starts!"
+)
 
 board = Board()
 combat_deck = CombatDeck()
 selected_card = None
+game_over = False
 
 def draw_board():
 
@@ -147,9 +153,74 @@ def draw_combat_status():
     screen.blit(blue_text, (50, 75))
     screen.blit(red_text, (50, 100))
 
+def draw_game_over():
+
+    blue_score = 0
+    red_score = 0
+
+    for row in board.grid:
+        for cell in row:
+            if cell is not None:
+                if cell["owner"] == blue:
+                    blue_score += 1
+                else:
+                    red_score += 1
+
+    overlay = pygame.Surface(
+        (WINDOW_WIDTH, WINDOW_HEIGHT),
+        pygame.SRCALPHA
+    )
+
+    overlay.fill((0, 0, 0, 190))
+    screen.blit(overlay, (0, 0))
+
+    title_font = pygame.font.SysFont("Arial", 48, bold=True)
+    score_font = pygame.font.SysFont("Arial", 30, bold=True)
+    info_font = pygame.font.SysFont("Arial", 20)
+
+    if blue_score > red_score:
+        result = "BLUE WINS!"
+        result_color = BLUE
+    elif red_score > blue_score:
+        result = "RED WINS!"
+        result_color = RED
+    else:
+        result = "DRAW!"
+        result_color = WHITE
+
+    title = title_font.render(
+        result, True, result_color
+    )
+
+    score = score_font.render(
+        f"{blue_score} - {red_score}", True, WHITE
+    )
+
+    info = info_font.render(
+        "GAME OVER", True, GRAY
+    )
+
+    screen.blit(
+        title,
+        title.get_rect(center=(WINDOW_WIDTH // 2, 330))
+    )
+
+    screen.blit(
+        score,
+        score.get_rect(center=(WINDOW_WIDTH // 2, 400))
+    )
+
+    screen.blit(
+        info,
+        info.get_rect(center=(WINDOW_WIDTH // 2, 460))
+    )
+
 def handle_click(pos):
 
-    global selected_card, current_player_index
+    global selected_card, current_player_index, game_over
+
+    if game_over:
+        return
 
     player = players[current_player_index]
 
@@ -204,9 +275,18 @@ def handle_click(pos):
 
                 selected_card = None
 
-                current_player_index = (
-                    1 - current_player_index
+                board_full = all(
+                    cell is not None
+                    for row in board.grid
+                    for cell in row
                 )
+
+                if board_full:
+                    game_over = True
+                else:
+                    current_player_index = (
+                        1 - current_player_index
+                    )
 
 
 def main():
@@ -232,6 +312,9 @@ def main():
         draw_hand()
         draw_preview()
         draw_combat_status()
+
+        if game_over:
+            draw_game_over()
 
         pygame.display.flip()
 
