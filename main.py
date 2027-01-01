@@ -4,6 +4,8 @@ import sys
 
 from settings import *
 from cards import create_deck
+from player import Player
+from board import Board
 from card_renderer import draw_card
 
 pygame.init()
@@ -13,33 +15,170 @@ screen = pygame.display.set_mode(
 )
 
 pygame.display.set_caption("HEXA")
-
 clock = pygame.time.Clock()
 
+blue = Player("Blue", BLUE)
+red = Player("Red", RED)
 
-def draw_gallery():
+players = [blue, red]
+current_player_index = 0
 
-    deck = create_deck()
+board = Board()
 
-    columns = 6
-    spacing = 15
+selected_card = None
 
-    total_width = columns * 80 + (columns - 1) * spacing
+def draw_board():
+
+    for row in range(BOARD_SIZE):
+        for col in range(BOARD_SIZE):
+
+            x = BOARD_X + col * CELL_SIZE
+            y = BOARD_Y + row * CELL_SIZE
+
+            rect = pygame.Rect(
+                x, y, CELL_SIZE, CELL_SIZE
+            )
+
+            pygame.draw.rect(screen, GRAY, rect, 1)
+
+            cell = board.get_card(row, col)
+
+            if cell:
+                card = cell["card"]
+                owner = cell["owner"]
+
+                pygame.draw.rect(
+                    screen, owner.color, rect.inflate(-8, -8)
+                )
+
+                draw_card(
+                    screen,
+                    card,
+                    x + 10,
+                    y + 10
+                )
+
+def draw_hand():
+
+    player = players[current_player_index]
+
+    title_font = pygame.font.SysFont("Arial", 22, bold=True)
+
+    title = title_font.render(
+        f"{player.name}'s turn", True, player.color
+    )
+
+    screen.blit(title, (50, 610))
+
+    card_width = CARD_WIDTH
+    spacing = HAND_SPACING
+
+    total_width = (
+        len(player.hand) * card_width
+        + (len(player.hand) - 1) * spacing
+    )
+
     start_x = (WINDOW_WIDTH - total_width) // 2
-    start_y = 240
 
-    for index, card in enumerate(deck):
+    for index, card in enumerate(player.hand):
 
-        row = index // columns
-        col = index % columns
+        x = start_x + index * (card_width + spacing)
+        y = HAND_Y
 
-        x = start_x + col * (80 + spacing)
-        y = start_y + row * (80 + spacing)
+        is_selected = card == selected_card
 
-        draw_card(screen, card, x, y)
+        if is_selected:
+            pygame.draw.rect(
+                screen, WHITE,
+                (x - 3, y - 3, card_width + 6, card_width + 6), 2
+            )
+
+        draw_card(
+            screen,
+            card,
+            x,
+            y,
+            size=card_width,
+            color=player.color
+        )
+
+def draw_preview():
+
+    if selected_card is None:
+        return
+
+    mouse_x, mouse_y = pygame.mouse.get_pos()
+
+    size = CELL_SIZE
+
+    x = mouse_x - size // 2
+    y = mouse_y - size // 2
+
+    draw_card(
+        screen,
+        selected_card,
+        x,
+        y,
+        size=size,
+        color=players[current_player_index].color
+    )
+
+def handle_click(pos):
+
+    global selected_card, current_player_index
+
+    player = players[current_player_index]
+
+    card_width = CARD_WIDTH
+    spacing = HAND_SPACING
+
+    total_width = (
+        len(player.hand) * card_width
+        + (len(player.hand) - 1) * spacing
+    )
+
+    start_x = (WINDOW_WIDTH - total_width) // 2
+
+    for index, card in enumerate(player.hand):
+
+        x = start_x + index * (card_width + spacing)
+        y = HAND_Y
+
+        rect = pygame.Rect(
+            x, y, card_width, card_width
+        )
+
+        if rect.collidepoint(pos):
+            selected_card = card
+            return
+
+    if selected_card:
+
+        mouse_x, mouse_y = pos
+
+        col = (mouse_x - BOARD_X) // CELL_SIZE
+        row = (mouse_y - BOARD_Y) // CELL_SIZE
+
+        if 0 <= row < BOARD_SIZE and 0 <= col < BOARD_SIZE:
+
+            if board.is_empty(row, col):
+
+                player.play_card(selected_card)
+
+                board.place_card(
+                    row, col, selected_card, player
+                )
+
+                selected_card = None
+
+                current_player_index = (
+                    1 - current_player_index
+                )
 
 
 def main():
+
+    global selected_card
 
     running = True
 
@@ -50,24 +189,18 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
 
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    handle_click(event.pos)
+
         screen.fill(BLACK)
 
-        title_font = pygame.font.SysFont(
-            "Arial", 36, bold=True
-        )
-
-        title = title_font.render(
-            "HEXA", True, WHITE
-        )
-
-        screen.blit(
-            title,
-            (WINDOW_WIDTH // 2 - title.get_width() // 2, 130)
-        )
-
-        draw_gallery()
+        draw_board()
+        draw_hand()
+        draw_preview()
 
         pygame.display.flip()
+
         clock.tick(FPS)
 
     pygame.quit()

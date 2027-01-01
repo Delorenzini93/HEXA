@@ -2,13 +2,6 @@
 import pygame
 
 
-CARD_SIZE = 80
-
-CARD_BACKGROUND = (25, 25, 25)
-CARD_BORDER = (180, 180, 180)
-ARROW_COLOR = (240, 240, 240)
-TEXT_COLOR = (240, 240, 240)
-
 DIRECTION_OFFSETS = {
     1: (-1, -1),
     2: (0, -1),
@@ -21,48 +14,55 @@ DIRECTION_OFFSETS = {
 }
 
 
-def draw_card(surface, card, x, y):
+def draw_card(surface, card, x, y, size=80, color=(240, 240, 240)):
 
-    rect = pygame.Rect(x, y, CARD_SIZE, CARD_SIZE)
+    rect = pygame.Rect(x, y, size, size)
 
-    pygame.draw.rect(
-        surface, CARD_BACKGROUND, rect
-    )
+    pygame.draw.rect(surface, (25, 25, 25), rect)
+    pygame.draw.rect(surface, color, rect, 2)
 
-    pygame.draw.rect(
-        surface, CARD_BORDER, rect, 2
-    )
+    center = (x + size // 2, y + size // 2)
 
-    center = (x + CARD_SIZE // 2, y + CARD_SIZE // 2)
+    font = pygame.font.SysFont("Arial", max(12, size // 6), bold=True)
+    label = font.render(card.name, True, color)
 
-    font = pygame.font.SysFont("Arial", 16, bold=True)
-    label = font.render(card.name, True, TEXT_COLOR)
-
-    surface.blit(label, (x + 6, y + 5))
+    surface.blit(label, (x + 4, y + 3))
 
     for direction in card.directions:
 
         dx, dy = DIRECTION_OFFSETS[direction]
 
         start = (
-            center[0] + dx * 5,
-            center[1] + dy * 5
+            center[0] + dx * size * 0.08,
+            center[1] + dy * size * 0.08
         )
 
         end = (
-            center[0] + dx * 27,
-            center[1] + dy * 27
+            center[0] + dx * size * 0.32,
+            center[1] + dy * size * 0.32
         )
 
-        pygame.draw.line(
-            surface, ARROW_COLOR, start, end, 3
-        )
+        pygame.draw.line(surface, color, start, end, 3)
 
         # Arrowhead
-        pygame.draw.circle(
-            surface, ARROW_COLOR, end, 4
+        arrow_size = size * 0.09
+
+        tip = pygame.Vector2(end)
+        direction_vector = pygame.Vector2(dx, dy).normalize()
+
+        perpendicular = pygame.Vector2(
+            -direction_vector.y,
+            direction_vector.x
         )
 
-    pygame.draw.circle(
-        surface, ARROW_COLOR, center, 3
-    )
+        base = tip - direction_vector * arrow_size
+
+        points = [
+            tip,
+            base + perpendicular * arrow_size * 0.55,
+            base - perpendicular * arrow_size * 0.55
+        ]
+
+        pygame.draw.polygon(surface, color, points)
+
+    pygame.draw.circle(surface, color, center, max(2, size // 25))
