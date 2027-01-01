@@ -2,6 +2,7 @@
 import pygame
 import sys
 
+from combat import CombatDeck
 from settings import *
 from cards import create_deck
 from player import Player
@@ -24,7 +25,7 @@ players = [blue, red]
 current_player_index = 0
 
 board = Board()
-
+combat_deck = CombatDeck()
 selected_card = None
 
 def draw_board():
@@ -123,6 +124,29 @@ def draw_preview():
         color=players[current_player_index].color
     )
 
+def draw_combat_status():
+
+    counts = combat_deck.remaining()
+
+    title_font = pygame.font.SysFont("Arial", 20, bold=True)
+    count_font = pygame.font.SysFont("Arial", 18)
+
+    title = title_font.render(
+        "COMBAT DECK", True, WHITE
+    )
+
+    blue_text = count_font.render(
+        f"BLUE: {counts['Blue']}", True, BLUE
+    )
+
+    red_text = count_font.render(
+        f"RED: {counts['Red']}", True, RED
+    )
+
+    screen.blit(title, (50, 40))
+    screen.blit(blue_text, (50, 75))
+    screen.blit(red_text, (50, 100))
+
 def handle_click(pos):
 
     global selected_card, current_player_index
@@ -169,9 +193,14 @@ def handle_click(pos):
                     row, col, selected_card, player
                 )
 
-                captured = board.resolve_direct_captures(row, col)
+                events = board.resolve_placement(
+                    row, col, combat_deck
+                )
 
-                print(f"{player.name} captured {len(captured)} card(s)")
+                for event_type, position in events:
+                    print(event_type, position)
+
+                print("Combat deck:", combat_deck.remaining())
 
                 selected_card = None
 
@@ -202,6 +231,7 @@ def main():
         draw_board()
         draw_hand()
         draw_preview()
+        draw_combat_status()
 
         pygame.display.flip()
 
