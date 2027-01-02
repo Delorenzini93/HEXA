@@ -27,6 +27,15 @@ title_background = pygame.transform.scale(
     (WINDOW_WIDTH, WINDOW_HEIGHT)
 )
 
+game_background = pygame.image.load(
+    "assets/backgrounds/game.png"
+).convert()
+
+game_background = pygame.transform.scale(
+    game_background,
+    (WINDOW_WIDTH, WINDOW_HEIGHT)
+)
+
 subtitle_font = pygame.font.SysFont("Steelfish", 48)
 
 panel_title_font = pygame.font.SysFont("Steelfish", 24)
@@ -104,7 +113,7 @@ def draw_board():
                 x, y, CELL_SIZE, CELL_SIZE
             )
 
-            pygame.draw.rect(screen, GRAY, rect, 1)
+            pygame.draw.rect(screen, (65, 95, 115), rect, 1)
 
             cell = board.get_card(row, col)
 
@@ -790,6 +799,8 @@ def main():
             draw_title_screen()
 
         else:
+            screen.blit(game_background, (0, 0))
+
             draw_board()
             draw_capture_effects()
             draw_placement_effects()
