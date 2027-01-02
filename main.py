@@ -12,6 +12,7 @@ from board import Board, DIRECTION_OFFSETS, OPPOSITE_DIRECTIONS
 from card_renderer import draw_card
 
 pygame.init()
+pygame.mixer.init()
 
 screen = pygame.display.set_mode(
     (WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -56,6 +57,18 @@ prompt_font = pygame.font.Font(
     "assets/fonts/IBMPlexSans-Medium.ttf",
     18
 )
+
+place_sound = pygame.mixer.Sound("assets/sounds/place.wav")
+capture_sound = pygame.mixer.Sound("assets/sounds/capture.wav")
+combat_win_sound = pygame.mixer.Sound("assets/sounds/combat_win.wav")
+combat_loss_sound = pygame.mixer.Sound("assets/sounds/combat_loss.wav")
+pygame.mixer.music.load("assets/sounds/hexa_theme.wav")
+pygame.mixer.music.set_volume(0.25)
+
+place_sound.set_volume(0.5)
+capture_sound.set_volume(0.6)
+combat_win_sound.set_volume(0.7)
+combat_loss_sound.set_volume(0.6)
 
 pygame.display.set_caption("HEXA")
 clock = pygame.time.Clock()
@@ -576,6 +589,8 @@ def handle_click(pos):
                     row, col, selected_card, player
                 )
 
+                place_sound.play()
+
                 placement_effects.append(
                     (row, col, player.color, pygame.time.get_ticks())
                 )
@@ -606,6 +621,14 @@ def handle_click(pos):
                         message += f"Secondary capture at ({row + 1}, {col + 1})"
 
                     event_log.append(message)
+                    if event_type in ("direct", "secondary"):
+                        capture_sound.play()
+
+                    elif event_type == "combat_win":
+                        combat_win_sound.play()
+
+                    elif event_type == "combat_loss":
+                        combat_loss_sound.play()
                     if event_type in ("direct", "combat_win", "secondary"):
                         capture_effects.append(
                             (row, col, player.color, pygame.time.get_ticks())
