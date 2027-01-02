@@ -62,7 +62,7 @@ place_sound = pygame.mixer.Sound("assets/sounds/place.wav")
 capture_sound = pygame.mixer.Sound("assets/sounds/capture.wav")
 combat_win_sound = pygame.mixer.Sound("assets/sounds/combat_win.wav")
 combat_loss_sound = pygame.mixer.Sound("assets/sounds/combat_loss.wav")
-pygame.mixer.music.load("assets/sounds/hexa_theme.wav")
+#pygame.mixer.music.load("assets/sounds/hexa_theme.wav")
 pygame.mixer.music.set_volume(0.25)
 
 place_sound.set_volume(0.5)
@@ -357,6 +357,19 @@ def draw_player_status():
             status, True, color
         )
 
+        if is_active:
+
+            pulse = 4 + math.sin(
+                pygame.time.get_ticks() * 0.005
+            ) * 1.5
+
+            pygame.draw.circle(
+                screen,
+                player.color,
+                (38, y + 10),
+                int(pulse)
+            )
+
         screen.blit(title, (50, y))
         screen.blit(cards, (50, y + 25))
         screen.blit(turn, (50, y + 47))
@@ -539,6 +552,8 @@ def start_game():
     print(
         f"New game! {players[current_player_index].name} starts!"
     )
+
+    #pygame.mixer.music.play(-1)
 
 def handle_click(pos):
 
