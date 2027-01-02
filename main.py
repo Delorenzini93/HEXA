@@ -2,18 +2,59 @@
 import pygame
 import sys
 import random
+import math
 
 from combat import CombatDeck
 from settings import *
 from cards import create_deck
 from player import Player
-from board import Board
+from board import Board, DIRECTION_OFFSETS, OPPOSITE_DIRECTIONS
 from card_renderer import draw_card
 
 pygame.init()
 
 screen = pygame.display.set_mode(
     (WINDOW_WIDTH, WINDOW_HEIGHT)
+)
+
+title_background = pygame.image.load(
+    "assets/backgrounds/title.png"
+).convert()
+
+title_background = pygame.transform.scale(
+    title_background,
+    (WINDOW_WIDTH, WINDOW_HEIGHT)
+)
+
+subtitle_font = pygame.font.SysFont("Steelfish", 48)
+
+panel_title_font = pygame.font.SysFont("Steelfish", 24)
+
+ui_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf", 18
+)
+
+small_ui_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf", 15
+)
+
+gameover_title_font = pygame.font.SysFont("Steelfish", 96)
+
+gameover_score_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf", 45
+)
+
+gameover_info_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf", 20
+)
+
+restart_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf", 18
+)
+
+prompt_font = pygame.font.Font(
+    "assets/fonts/IBMPlexSans-Medium.ttf",
+    18
 )
 
 pygame.display.set_caption("HEXA")
@@ -33,7 +74,10 @@ board = Board()
 combat_deck = CombatDeck()
 selected_card = None
 game_over = False
+game_started = False
 event_log = []
+capture_effects = []
+placement_effects = []
 
 def draw_board():
 
@@ -88,9 +132,24 @@ def draw_hand():
         is_selected = card == selected_card
 
         if is_selected:
+
+            glow = pygame.Surface(
+                (card_width + 12, card_width + 12),
+                pygame.SRCALPHA
+            )
+
+            glow.fill((*player.color, 65))
+
+            screen.blit(
+                glow,
+                (x - 6, y - 6)
+            )
+
             pygame.draw.rect(
-                screen, WHITE,
-                (x - 3, y - 3, card_width + 6, card_width + 6), 2
+                screen,
+                WHITE,
+                (x - 3, y - 3, card_width + 6, card_width + 6),
+                2
             )
 
         draw_card(
@@ -102,6 +161,37 @@ def draw_hand():
             color=player.color
         )
 
+def get_attack_preview(row, col, card, player):
+
+    preview = []
+
+    for direction in card.directions:
+
+        dx, dy = DIRECTION_OFFSETS[direction]
+
+        target_row = row + dy
+        target_col = col + dx
+
+        if not (0 <= target_row < BOARD_SIZE and
+                0 <= target_col < BOARD_SIZE):
+            continue
+
+        target = board.get_card(target_row, target_col)
+
+        if target is None or target["owner"] == player:
+            continue
+
+        target_card = target["card"]
+
+        opposite = OPPOSITE_DIRECTIONS[direction]
+
+        if opposite in target_card.directions:
+            preview.append((target_row, target_col, "combat"))
+        else:
+            preview.append((target_row, target_col, "direct"))
+
+    return preview
+
 def draw_preview():
 
     if selected_card is None:
@@ -109,10 +199,55 @@ def draw_preview():
 
     mouse_x, mouse_y = pygame.mouse.get_pos()
 
+    col = (mouse_x - BOARD_X) // CELL_SIZE
+    row = (mouse_y - BOARD_Y) // CELL_SIZE
+
     size = CELL_SIZE
 
-    x = mouse_x - size // 2
-    y = mouse_y - size // 2
+    if (0 <= row < BOARD_SIZE and
+            0 <= col < BOARD_SIZE):
+
+        x = BOARD_X + col * CELL_SIZE
+        y = BOARD_Y + row * CELL_SIZE
+
+        if board.is_empty(row, col):
+
+            player = players[current_player_index]
+
+            preview = get_attack_preview(
+                row, col, selected_card, player
+            )
+
+            for target_row, target_col, attack_type in preview:
+
+                target_x = BOARD_X + target_col * CELL_SIZE
+                target_y = BOARD_Y + target_row * CELL_SIZE
+
+                if attack_type == "direct":
+                    color = player.color
+                else:
+                    color = WHITE
+
+                pygame.draw.rect(
+                    screen,
+                    color,
+                    (target_x, target_y, CELL_SIZE, CELL_SIZE),
+                    4
+                )
+
+        else:
+
+            pygame.draw.rect(
+                screen,
+                RED,
+                (x, y, size, size),
+                4
+            )
+
+    else:
+
+        x = mouse_x - size // 2
+        y = mouse_y - size // 2
 
     draw_card(
         screen,
@@ -127,8 +262,8 @@ def draw_combat_status():
 
     counts = combat_deck.remaining()
 
-    title_font = pygame.font.SysFont("Arial", 20, bold=True)
-    count_font = pygame.font.SysFont("Arial", 18)
+    title_font = panel_title_font
+    count_font = ui_font
 
     title = title_font.render(
         "COMBAT DECK", True, WHITE
@@ -162,8 +297,8 @@ def draw_score():
             else:
                 red_score += 1
 
-    title_font = pygame.font.SysFont("Arial", 20, bold=True)
-    score_font = pygame.font.SysFont("Arial", 18, bold=True)
+    title_font = panel_title_font
+    score_font = ui_font
 
     title = title_font.render(
         "TERRITORY", True, WHITE
@@ -183,8 +318,8 @@ def draw_score():
 
 def draw_player_status():
 
-    title_font = pygame.font.SysFont("Arial", 20, bold=True)
-    text_font = pygame.font.SysFont("Arial", 18)
+    title_font = panel_title_font
+    text_font = small_ui_font
 
     for index, player in enumerate(players):
 
@@ -215,8 +350,8 @@ def draw_player_status():
 
 def draw_event_log():
 
-    title_font = pygame.font.SysFont("Arial", 18, bold=True)
-    text_font = pygame.font.SysFont("Arial", 15)
+    title_font = panel_title_font
+    text_font = small_ui_font
 
     title = title_font.render(
         "LAST TURN", True, WHITE
@@ -234,6 +369,55 @@ def draw_event_log():
             text,
             (800, 180 + index * 25)
         )
+
+def draw_text_glow(surface, text_surface, center, color, radius=20):
+
+    width, height = text_surface.get_size()
+
+    glow_surface = pygame.Surface(
+        (width + radius * 2, height + radius * 2),
+        pygame.SRCALPHA
+    )
+
+    glow_text = text_surface.copy()
+
+    glow_text.fill(
+        (*color, 255),
+        special_flags=pygame.BLEND_RGB_MULT
+    )
+
+    glow_text.set_alpha(35)
+
+    for x in range(-radius, radius + 1, 2):
+        for y in range(-radius, radius + 1, 2):
+
+            if x * x + y * y <= radius * radius:
+
+                glow_surface.blit(
+                    glow_text,
+                    (radius + x, radius + y)
+                )
+
+    small_size = (
+        max(1, glow_surface.get_width() // 4),
+        max(1, glow_surface.get_height() // 4)
+    )
+
+    glow_surface = pygame.transform.smoothscale(
+        glow_surface,
+        small_size
+    )
+
+    glow_surface = pygame.transform.smoothscale(
+        glow_surface,
+        (width + radius * 2, height + radius * 2)
+    )
+
+    glow_rect = glow_surface.get_rect(center=center)
+    surface.blit(glow_surface, glow_rect)
+
+    text_rect = text_surface.get_rect(center=center)
+    surface.blit(text_surface, text_rect)
 
 def draw_game_over():
 
@@ -256,9 +440,9 @@ def draw_game_over():
     overlay.fill((0, 0, 0, 190))
     screen.blit(overlay, (0, 0))
 
-    title_font = pygame.font.SysFont("Arial", 48, bold=True)
-    score_font = pygame.font.SysFont("Arial", 30, bold=True)
-    info_font = pygame.font.SysFont("Arial", 20)
+    title_font = gameover_title_font
+    score_font = gameover_score_font
+    info_font = gameover_info_font
 
     if blue_score > red_score:
         result = "BLUE WINS!"
@@ -282,14 +466,31 @@ def draw_game_over():
         "GAME OVER", True, GRAY
     )
 
-    screen.blit(
-        title,
-        title.get_rect(center=(WINDOW_WIDTH // 2, 330))
+    restart_text = restart_font.render(
+        "PRESS R TO RESTART", True, WHITE
     )
 
     screen.blit(
+        restart_text,
+        restart_text.get_rect(
+            center=(WINDOW_WIDTH // 2, 550)
+        )
+    )
+
+    draw_text_glow(
+        screen,
+        title,
+        (WINDOW_WIDTH // 2, 330),
+        result_color,
+        radius=5
+    )
+
+    draw_text_glow(
+        screen,
         score,
-        score.get_rect(center=(WINDOW_WIDTH // 2, 400))
+        (WINDOW_WIDTH // 2, 400),
+        (100, 200, 255),
+        radius=3
     )
 
     screen.blit(
@@ -297,12 +498,14 @@ def draw_game_over():
         info.get_rect(center=(WINDOW_WIDTH // 2, 460))
     )
 
-def restart_game():
+def start_game():
 
     global blue, red
     global players, current_player_index
     global board, combat_deck
     global selected_card, game_over
+    global selected_card, game_over, event_log
+    global placement_effects
 
     blue = Player("Blue", BLUE)
     red = Player("Red", RED)
@@ -316,6 +519,9 @@ def restart_game():
 
     selected_card = None
     game_over = False
+    event_log = []
+    capture_effects = []
+    placement_effects = []
 
     print(
         f"New game! {players[current_player_index].name} starts!"
@@ -323,7 +529,7 @@ def restart_game():
 
 def handle_click(pos):
 
-    global selected_card, current_player_index, game_over
+    global selected_card, current_player_index, game_over, capture_effects, placement_effects
 
     if game_over:
         return
@@ -370,6 +576,10 @@ def handle_click(pos):
                     row, col, selected_card, player
                 )
 
+                placement_effects.append(
+                    (row, col, player.color, pygame.time.get_ticks())
+                )
+
                 events = board.resolve_placement(
                     row, col, combat_deck
                 )
@@ -396,6 +606,10 @@ def handle_click(pos):
                         message += f"Secondary capture at ({row + 1}, {col + 1})"
 
                     event_log.append(message)
+                    if event_type in ("direct", "combat_win", "secondary"):
+                        capture_effects.append(
+                            (row, col, player.color, pygame.time.get_ticks())
+                        )
 
                 selected_card = None
 
@@ -412,9 +626,102 @@ def handle_click(pos):
                         1 - current_player_index
                     )
 
+def draw_title_screen():
+
+    screen.blit(title_background, (0, 0))
+
+    subtitle = subtitle_font.render(
+        "TWO PLAYER STRATEGY GAME",
+        True,
+        WHITE
+    )
+
+    pulse = (math.sin(pygame.time.get_ticks() * 0.003) + 1) / 2
+
+    prompt = prompt_font.render(
+        "PRESS ENTER TO START",
+        True,
+        WHITE
+    )
+
+    prompt.set_alpha(int(100 + pulse * 155))
+
+    screen.blit(
+        subtitle,
+        subtitle.get_rect(center=(WINDOW_WIDTH // 2, 680))
+    )
+
+    screen.blit(
+        prompt,
+        prompt.get_rect(center=(WINDOW_WIDTH // 2, 730))
+    )
+
+def draw_capture_effects():
+
+    current_time = pygame.time.get_ticks()
+
+    active_effects = []
+
+    for row, col, color, start_time in capture_effects:
+
+        elapsed = current_time - start_time
+
+        if elapsed < 300:
+
+            alpha = int(255 * (1 - elapsed / 300))
+
+            overlay = pygame.Surface(
+                (CELL_SIZE, CELL_SIZE),
+                pygame.SRCALPHA
+            )
+
+            overlay.fill((*color, alpha))
+
+            x = BOARD_X + col * CELL_SIZE
+            y = BOARD_Y + row * CELL_SIZE
+
+            screen.blit(overlay, (x, y))
+
+            active_effects.append(
+                (row, col, color, start_time)
+            )
+
+    capture_effects[:] = active_effects
+
+def draw_placement_effects():
+
+    current_time = pygame.time.get_ticks()
+
+    active_effects = []
+
+    for row, col, color, start_time in placement_effects:
+
+        elapsed = current_time - start_time
+
+        if elapsed < 250:
+
+            alpha = int(100 * (elapsed / 250))
+
+            glow = pygame.Surface(
+                (CELL_SIZE, CELL_SIZE),
+                pygame.SRCALPHA
+            )
+
+            glow.fill((*color, alpha))
+
+            x = BOARD_X + col * CELL_SIZE
+            y = BOARD_Y + row * CELL_SIZE
+
+            screen.blit(glow, (x, y))
+
+            active_effects.append(
+                (row, col, color, start_time)
+            )
+
+    placement_effects[:] = active_effects
 
 def main():
-
+    global game_started
     global selected_card
 
     running = True
@@ -426,26 +733,37 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
 
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r and game_over:
-                    restart_game()
+            if event.type == pygame.KEYDOWN:
+
+                if event.key == pygame.K_RETURN and not game_started:
+                    start_game()
+                    game_started = True
+
+                elif event.key == pygame.K_r and game_over:
+                    start_game()
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1:
+                if event.button == 1 and game_started and not game_over:
                     handle_click(event.pos)
 
         screen.fill(BLACK)
 
-        draw_board()
-        draw_hand()
-        draw_preview()
-        draw_combat_status()
-        draw_event_log()
-        draw_score()
-        draw_player_status()
+        if not game_started:
+            draw_title_screen()
 
-        if game_over:
-            draw_game_over()
+        else:
+            draw_board()
+            draw_capture_effects()
+            draw_placement_effects()
+            draw_hand()
+            draw_preview()
+            draw_combat_status()
+            draw_event_log()
+            draw_score()
+            draw_player_status()
+
+            if game_over:
+                draw_game_over()
 
         pygame.display.flip()
 
